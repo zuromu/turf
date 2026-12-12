@@ -3,6 +3,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { loadJsonFileSync } from "load-json-file";
 import { writeJsonFileSync } from "write-json-file";
+import { lineStrings } from "@turf/helpers";
 import { directionalMean } from "./index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -63,6 +64,42 @@ test("turf-directional-mean", (t) => {
     segment: true,
   });
   t.deepEqual(gpsResult2, loadJsonFileSync(outGpsJsonPath2), "gps segment");
+
+  // a single-line collection must keep the direction of that line
+  const west = lineStrings([
+    [
+      [0, 0],
+      [-1, 0],
+    ],
+  ]);
+  const south = lineStrings([
+    [
+      [0, 0],
+      [0, -1],
+    ],
+  ]);
+  for (const planar of [true, false]) {
+    const label = planar ? "planar" : "geographic";
+    const westMean = directionalMean(west, { planar });
+    t.ok(
+      Math.abs(westMean.properties.bearingAngle + 90) < 1e-9,
+      `${label} westbound line keeps its bearing`
+    );
+    t.ok(
+      westMean.geometry.coordinates[0][0] > westMean.geometry.coordinates[1][0],
+      `${label} westbound mean line runs west`
+    );
+    const southMean = directionalMean(south, { planar });
+    t.ok(
+      Math.abs(southMean.properties.bearingAngle - 180) < 1e-9,
+      `${label} southbound line keeps its bearing`
+    );
+    t.ok(
+      southMean.geometry.coordinates[0][1] >
+        southMean.geometry.coordinates[1][1],
+      `${label} southbound mean line runs south`
+    );
+  }
 
   if (process.env.REGEN) {
     writeJsonFileSync(outGpsJsonPath1, gpsResult1);
